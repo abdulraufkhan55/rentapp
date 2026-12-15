@@ -1,0 +1,78 @@
+
+services:
+
+  # PHP Application
+  app:
+    image: ${APP_IMAGE:-rent-application:latest}
+    container_name: rent_app
+    restart: unless-stopped
+
+    ports:
+      - "80:80"
+
+    environment:
+      DB_HOST: db
+      DB_NAME: rent_db
+      DB_USER: rent_user
+      DB_PASSWORD: ${DB_PASSWORD}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - rent_network
+
+  # MySQL Database
+  db:
+    image: mysql:8.0
+    container_name: rent_mysql
+    restart: unless-stopped
+
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: rent_db
+      MYSQL_USER: rent_user
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - rent_db_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'mysqladmin ping -h localhost -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+    networks:
+      - rent_network
+
+  # phpMyAdmin
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: rent_phpmyadmin
+    restart: unless-stopped
+
+    ports:
+      - "8080:80"
+
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    networks:
+      - rent_network
+
+volumes:
+  rent_db_data:
+
+networks:
+  rent_network:
+    driver: bridge
